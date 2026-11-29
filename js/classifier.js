@@ -1,15 +1,28 @@
 import { featureVector, rms } from './spectrum.js';
-const BUNDLE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.1.1/audio_bundle.mjs';
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.1.1/wasm';
+const BUNDLE = new URL('../vendor/mediapipe-tasks-audio-1.1.1/audio_bundle.mjs', import.meta.url).href;
+const WASM = new URL('../vendor/mediapipe-tasks-audio-1.1.1/wasm', import.meta.url).href;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
+export const MODEL_SHA256 = '4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf';
 export const FEATURE_FORMAT = 'yamnet-521-name-sorted+fft32-v1';
+
+export async function fetchPinned(url, sha256hex, fetchImpl = fetch) {
+  const response = await fetchImpl(url);
+  if (!response.ok) throw new Error(`Could not load the YAMNet model (${response.status}).`);
+  const buffer = await response.arrayBuffer();
+  if (!globalThis.crypto?.subtle) throw new Error('A secure context (HTTPS or localhost) is required to verify the model.');
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+  const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  if (actual !== sha256hex) throw new Error('The YAMNet model did not match its pinned checksum. Please reload.');
+  return new Uint8Array(buffer);
+}
 
 export class Classifier {
   async load() {
     const { FilesetResolver, AudioClassifier } = await import(BUNDLE);
     const fileset = await FilesetResolver.forAudioTasks(WASM);
+    const model = await fetchPinned(MODEL, MODEL_SHA256);
     this.model = await AudioClassifier.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL }, maxResults: 521, scoreThreshold: 0,
+      baseOptions: { modelAssetBuffer: model }, maxResults: 521, scoreThreshold: 0,
     });
   }
   classify(samples, sampleRate) {

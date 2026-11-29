@@ -1,4 +1,5 @@
 import { readStored, writeStored } from './storage.js';
+export const EVENT_LIMIT = 1000;
 export function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -51,6 +52,7 @@ export class Alerts {
       const source = match.id.startsWith('custom-') ? 'taught' : inputSource;
       const entry = { t: now, group: match.id, title: match.title, icon: match.icon, score: match.score, source, inputSource };
       this.events.push({ t: now, group: match.id, score: match.score, source });
+      if (this.events.length > EVENT_LIMIT) this.events.splice(0, this.events.length - EVENT_LIMIT);
       this.history.push(entry);
       if (this.awaySince !== null) {
         const count = (this.awayCounts.get(entry.group)?.count || 0) + 1;
