@@ -47,11 +47,17 @@ Wait for **YAMNet ready**. The first load downloads the pinned model and runtime
 
 Use **Smoke alarm**, **Kettle**, **Knocking**, **Microwave** and **Doorbell**. Samples play audibly through the same audio capture, windowing and recognition pipeline as the microphone; their names never choose an alert. Dismiss alerts with the button or Esc. When several groups match, the timeline records all of them while the overlay favors urgency and then score.
 
-To teach the demo washer, enter a name, choose **Use washer sample** three times, then **Save my sound**. Use **Test** or **Washer tune** to replay it. For real teaching, record three distinct 2.5-second microphone examples or choose local audio examples of 1–15 seconds (at most 12 MB). The saved sound’s similarity slider defaults to 85%. Example replay audio lasts only for the current session and is cleared by import or reload.
+To teach the demo washer, enter a name, choose **Use washer sample** three times, then **Save my sound**. Use **Test** or **Washer tune** to replay it. For real teaching, record three distinct 2.5-second microphone examples or choose local audio examples of 1–15 seconds (at most 12 MB; files whose reported length is clearly outside that range are refused before decoding). The saved sound’s similarity slider defaults to 85%. Example replay audio lasts only for the current session and is cleared by import or reload.
 
 **While you were away** appears in a prominent banner at the top of the viewport when you return after the page was hidden or unfocused. It summarizes counts per group for alerts actually detected during that absence, including sample alerts. It is also visible in Station mode, and **Got it** dismisses it. The Recent alerts panel explains where to find it. This is not evidence of continuous background listening; suspended pages cannot detect sounds.
 
-Latest result (2026-10-27, headless Chromium through Python Playwright, real pinned YAMNet model): **16/16 checks passed**. The checks cover the five built-in samples (and that everyday sounds such as the kettle do not raise an urgent smoke alert), teaching and recognizing the washer jingle while not confusing it with the microwave, Station mode entry/exit and API fallbacks, setup export/import, saved data after reload, the external-request allowlist and uncaught errors. These are synthesized fixtures, so they show that the pipeline works, not real-room accuracy.
+Latest result (2026-11-29, headless Chromium through Python Playwright, real digest-checked YAMNet model, vendored MediaPipe runtime): **16/16 checks passed**. The checks cover the five built-in samples (and that everyday sounds such as the kettle do not raise an urgent smoke alert), teaching and recognizing the washer jingle while not confusing it with the microwave, Station mode entry/exit and API fallbacks, setup export/import, saved data after reload, the external-request allowlist and uncaught errors. These are synthesized fixtures, so they show that the pipeline works, not real-room accuracy.
+
+Browser-free hardening tests (Node.js required): vendored runtime files match their recorded SHA-256, no remote code is loaded, the model checksum is enforced, the automation event log stays bounded, and clearly over-long files are refused before decoding:
+
+```sh
+python3 tests/test_hardening.py
+```
 
 With Python Playwright and Chromium available:
 
@@ -82,7 +88,7 @@ Automation / recording entry point:
 ```js
 await window.loudnotice.ready;
 await window.loudnotice.playSample('knock');
-console.table(window.loudnotice.events); // { t, group, score, source }
+console.table(window.loudnotice.events); // { t, group, score, source }, newest 1,000 kept
 await window.loudnotice.station(true);
 await window.loudnotice.station(false);
 window.loudnotice === window.soundsense; // true: compatibility alias
@@ -104,13 +110,11 @@ Alerts combine text, icons and color. Urgent alerts have a slow border pulse; re
 
 Microphone audio is processed locally and never uploaded or saved. Live buffers and teaching replay audio exist only in memory. Stop releases the microphone. Local storage contains preferences, taught numeric fingerprints and labels, and the last 200 alerts. Remove taught sounds, clear history, or clear the site’s browser data to erase saved information. Sound names and alert times may themselves be personal information.
 
-Only the existing three external resource locations are loaded:
+The MediaPipe Tasks Audio runtime (JavaScript and WASM) is served from this site, as an unmodified copy of the npm package in `vendor/mediapipe-tasks-audio-1.1.1/` (license, source and SHA-256 of every file in its `NOTICE.md`). The only external resource is the YAMNet model:
 
-- `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.1.1/audio_bundle.mjs`
-- `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.1.1/wasm` (runtime dependencies)
 - `https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`
 
-The site host, jsDelivr and Google receive ordinary asset download requests and connection metadata. There are no accounts, analytics, advertising, secrets, paid APIs, remote audio services, service workers or push services. Fullscreen, wake lock and notifications use browser APIs, not additional external services.
+The page checks the downloaded model against a pinned SHA-256 before using it and refuses to start if it differs. The site host and Google receive ordinary asset download requests and connection metadata. There are no accounts, analytics, advertising, secrets, paid APIs, remote audio services, service workers or push services. Fullscreen, wake lock and notifications use browser APIs, not additional external services.
 
 ## Limitations
 
@@ -127,10 +131,10 @@ Phones already have similar built-in features: iPhone Sound Recognition can also
 ## Sources and credits
 
 - [Google YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet): AudioSet sound classification model, Apache-2.0.
-- [MediaPipe Tasks Audio](https://ai.google.dev/edge/mediapipe/solutions/audio/audio_classifier/web_js): on-device browser classifier runtime, pinned to 1.1.1; Apache-2.0.
+- [MediaPipe Tasks Audio](https://ai.google.dev/edge/mediapipe/solutions/audio/audio_classifier/web_js): on-device browser classifier runtime, version 1.1.1, vendored unmodified in `vendor/`; Apache-2.0 (see `vendor/mediapipe-tasks-audio-1.1.1/LICENSE`).
 - Synthesized WAV fixtures: original generated sounds from `tools/synth_sounds.py`, no third-party recordings; CC0 1.0, see `sounds/LICENSE`.
-- Application code: MIT, see `LICENSE`. Model/runtime licenses are separate.
-- YAMNet in TFLite form is published by Google under Apache 2.0 (Kaggle model page `google/yamnet`); LoudNotice loads the MediaPipe-hosted `yamnet.tflite` at runtime, the same file Google's MediaPipe web samples use, and does not redistribute it.
+- Application code: MIT, see `LICENSE`. Model/runtime licenses are separate (the vendored runtime keeps its Apache-2.0 license).
+- YAMNet in TFLite form is published by Google under Apache 2.0 (Kaggle model page `google/yamnet`); LoudNotice loads the MediaPipe-hosted `yamnet.tflite` at runtime, the same file Google's MediaPipe web samples use, checks its SHA-256, and does not redistribute it.
 - Demo video narration: synthesized with Kokoro-82M (Apache-2.0), voice `af_heart`. No music. The video was recorded automatically with Playwright; the sounds in it are the synthesized test sounds, played through the app's sample buttons or fed into Chromium as a fake microphone input (Station mode scene).
 - Made during NextSpark Hacks 2026 (submission period October 22–27, 2026).
 

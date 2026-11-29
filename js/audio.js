@@ -98,9 +98,34 @@ export class AudioPipeline {
   async file(file) {
     await this.setup();
     if (file.size > 12 * 1024 * 1024) throw new Error('Choose an audio file smaller than 12 MB.');
+    const reported = await this.probeDuration(file);
+    if (Number.isFinite(reported) && (reported < 0.5 || reported > 16)) throw new Error('Choose a clip between 1 and 15 seconds long.');
     const buffer = await this.context.decodeAudioData(await file.arrayBuffer());
     if (buffer.duration < 1 || buffer.duration > 15) throw new Error('Choose a clip between 1 and 15 seconds long.');
     return buffer;
+  }
+  probeDuration(file) {
+    return new Promise(resolve => {
+      const audio = document.createElement('audio');
+      const url = URL.createObjectURL(file);
+      let done = false;
+      const finish = duration => {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        audio.removeEventListener('loadedmetadata', loaded);
+        audio.removeEventListener('error', failed);
+        URL.revokeObjectURL(url);
+        audio.removeAttribute('src'); audio.load();
+        resolve(duration);
+      };
+      const loaded = () => finish(audio.duration);
+      const failed = () => finish(NaN);
+      const timer = setTimeout(failed, 4000);
+      audio.preload = 'metadata';
+      audio.addEventListener('loadedmetadata', loaded, { once: true });
+      audio.addEventListener('error', failed, { once: true });
+      audio.src = url;
+    });
   }
   mono(buffer) {
     const mono = new Float32Array(buffer.length);
