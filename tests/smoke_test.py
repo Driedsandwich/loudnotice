@@ -334,12 +334,11 @@ def main() -> int:
                 check("Numeric-only persistence", persistence)
                 allowed = (
                     url,
-                    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.1.1/",
                     "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite",
                     "data:", "blob:",
                 )
                 unexpected = sorted(request for request in requests if not request.startswith(allowed))
-                rows.append(("External request allowlist", not unexpected, ", ".join(unexpected) or "only local assets and pinned MediaPipe / YAMNet"))
+                rows.append(("External request allowlist", not unexpected, ", ".join(unexpected) or "only local assets (incl. vendored MediaPipe) and the digest-checked YAMNet model"))
                 rows.append(("Uncaught browser errors", not page_errors, "; ".join(page_errors) or "none"))
             finally:
                 browser.close()
