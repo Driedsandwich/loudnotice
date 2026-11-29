@@ -39,7 +39,7 @@ No build step, Node, account, API key or backend is required:
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. For static hosting such as GitHub Pages, publish this directory as the site root. Microphone access and AudioWorklet require HTTPS or localhost; opening `index.html` directly as a file will not work. A different device accessing an HTTP LAN address does not get the localhost security exception: use HTTPS there.
+Open `http://localhost:8000`. For static hosting such as GitHub Pages, publish this directory as the site root. Microphone access and AudioWorklet require HTTPS or localhost; opening `index.html` directly as a file will not work. A different device accessing an HTTP LAN address does not get the localhost security exception: use HTTPS there. The model checksum check uses the browser's Web Crypto API, which also needs HTTPS or localhost, so over plain HTTP on a LAN address the model will not load.
 
 Wait for **YAMNet ready**. The first load downloads the pinned model and runtime. Internet access to those hosts is required; download failures show a retry button, and offline availability is not guaranteed. The application installs nothing.
 
