@@ -253,6 +253,35 @@ def main() -> int:
                     }""")
 
                 check("Station mode API fallbacks", station_fallback)
+
+                def station_quick_reentry():
+                    # The fullscreenchange of the session just left arrives after the next one has started.
+                    result = page.evaluate("""async () => {
+                        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+                        const root = document.documentElement, screen = document.querySelector('#station');
+                        let current = null, queue = Promise.resolve();
+                        const change = element => { current = element; document.dispatchEvent(new Event('fullscreenchange')); };
+                        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => current });
+                        root.requestFullscreen = () => queue = queue.then(() => { if (current !== root) change(root); });
+                        document.exitFullscreen = () => queue = queue.then(() => wait(200)).then(() => change(null));
+                        try {
+                            void window.loudnotice.station(true); await wait(100);
+                            void window.loudnotice.station(false); await wait(20);
+                            void window.loudnotice.station(true); await wait(600);
+                            const reentered = !screen.hidden;
+                            change(null); await wait(100);
+                            return { reentered, closedByHand: screen.hidden };
+                        } finally {
+                            await window.loudnotice.station(false);
+                            delete document.fullscreenElement; delete root.requestFullscreen; delete document.exitFullscreen;
+                            if (document.querySelector('#state-text').textContent === 'Listening live')
+                                document.querySelector('#start-stop').click();
+                        }
+                    }""")
+                    assert result == {"reentered": True, "closedByHand": True}, result
+                    return "a late fullscreen exit does not close the new session; leaving fullscreen by hand still does"
+
+                check("Station mode quick re-entry", station_quick_reentry)
                 restored_settings = None
 
                 def setup_roundtrip():

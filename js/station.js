@@ -26,8 +26,9 @@ export class Station {
       }
     });
     document.addEventListener('fullscreenchange', () => {
-      if (document.fullscreenElement === document.documentElement) this.fullscreen = true;
-      else if (this.fullscreen) { this.fullscreen = false; if (this.active) void this.set(false); }
+      if (document.fullscreenElement === document.documentElement) { this.fullscreen = true; this.fullscreenSession = this.session; }
+      // Leaving fullscreen by hand ends this session. The late event of the session before must not end a new one.
+      else if (this.fullscreen) { this.fullscreen = false; if (this.active && this.fullscreenSession === this.session) void this.set(false); }
     });
     document.addEventListener('visibilitychange', () => {
       if (this.active && !document.hidden) { this.tick(); void this.requestWake(); }
